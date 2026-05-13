@@ -1,0 +1,47 @@
+services:
+    db:
+        image: mysql:8
+        environment:
+            - MYSQL_ROOT_PASSWORD=rootpassword
+            - MYSQL_USER=appuser
+            - MYSQL_PASSWORD=apppassword
+            - MYSQL_DATABASE=appdb
+        volumes:
+            - ./db_data:/var/lib/mysql
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'mysqladmin ping -h localhost -uroot -p$MYSQL_ROOT_PASSWORD',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+    backend:
+        build: ./backend
+        ports:
+            - 3000:3000
+        environment:
+            - DB_USER=appuser
+            - DB_PASS=apppassword
+            - DB_HOST=db
+            - DB_PORT=3306
+            - DB_NAME=appdb
+        volumes:
+            - ./backend:/app
+            - /app/node_modules
+        healthcheck:
+            test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/health']
+            interval: 5s
+            timeout: 5s
+            retries: 5
+        depends_on:
+            db:
+                condition: service_healthy
+    frontend:
+        build: ./frontend
+        ports:
+            - 8080:80
+        depends_on:
+            backend:
+                condition: service_healthy
